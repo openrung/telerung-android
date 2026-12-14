@@ -24,6 +24,9 @@ import com.google.android.play.core.integrity.IntegrityManagerFactory;
 import com.google.android.play.core.integrity.IntegrityTokenRequest;
 import com.google.android.play.core.integrity.IntegrityTokenResponse;
 
+import org.openrung.sdk.OpenRung;
+import org.openrung.sdk.OpenRungConfig;
+import org.openrung.sdk.OpenRungProxy;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.telegram.messenger.AccountInstance;
@@ -670,6 +673,30 @@ public class ConnectionsManager extends BaseController {
         native_setPushConnectionEnabled(currentAccount, value);
     }
 
+    // One authenticated endpoint per process. Never put its credentials in proxy preferences.
+    private static OpenRungProxy defaultProxy;
+    private static boolean triedOpenRung;
+
+    private static synchronized void useDefaultProxy(int account) {
+        if (!triedOpenRung) {
+            triedOpenRung = true;
+            try {
+                OpenRungConfig config = new OpenRungConfig(java.util.Collections.singletonList("telegram-dc.invalid"));
+                if (OpenRung.start(ApplicationLoader.applicationContext, config)) {
+                    defaultProxy = OpenRung.getProxy();
+                }
+            } catch (RuntimeException | LinkageError unavailable) {
+                android.util.Log.w("OpenRung", "SDK unavailable, using direct connections");
+            }
+        }
+        if (defaultProxy == null) {
+            native_setProxySettings(account, "", 1080, "", "", "");
+        } else {
+            native_setProxySettings(account, defaultProxy.getHost(), defaultProxy.getPort(),
+                    defaultProxy.getUsername(), defaultProxy.getPassword(), "");
+        }
+    }
+
     public void init(int version, int layer, int apiId, String deviceModel, String systemVersion, String appVersion, String langCode, String systemLangCode, String configPath, String logPath, String regId, String cFingerprint, int timezoneOffset, long userId, boolean userPremium, boolean enablePushConnection) {
         final SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Activity.MODE_PRIVATE);
         final ProxySettings proxySettings = ProxySettings.fromSharedPreferences(preferences);
@@ -682,6 +709,8 @@ public class ConnectionsManager extends BaseController {
                 native_setProxySettings(currentAccount, proxySettings.getAddress(), proxySettings.getPort(),
                         proxySettings.getUser(), proxySettings.getPassword(), proxySettings.getSecret());
             }
+        } else {
+            useDefaultProxy(currentAccount);
         }
         String installer = "";
         try {
@@ -1022,7 +1051,7 @@ public class ConnectionsManager extends BaseController {
             if (enabled && settings != null && settings.isValid()) {
                 native_setProxySettings(a, address, port, username, password, secret);
             } else {
-                native_setProxySettings(a, "", 1080, "", "", "");
+                useDefaultProxy(a);
             }
             AccountInstance accountInstance = AccountInstance.getInstance(a);
             if (accountInstance.getUserConfig().isClientActivated()) {

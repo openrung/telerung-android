@@ -1,3 +1,5 @@
+**TeleRung** — an unofficial Telegram client that shows the [OpenRung SDK](https://github.com/openrung/openrung-sdk). [What was changed, and how to build it](openrung/README.md).
+
 ## Telegram messenger for Android
 
 [Telegram](https://telegram.org) is a messaging app with a focus on speed and security. It’s superfast, simple and free.

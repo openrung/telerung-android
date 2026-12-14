@@ -16,6 +16,8 @@ configurations.all {
 }
 
 dependencies {
+    implementation files("../openrung/openrung.aar")
+    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2"
     implementation project(':TMessagesProj')
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
     implementation files('../TMessagesProj/libs/libgsaverification-client.aar')
@@ -44,22 +46,6 @@ android {
         localeFilters += ["zz"]
     }
 
-    signingConfigs {
-        debug {
-            storeFile file("../TMessagesProj/config/release.keystore")
-            storePassword RELEASE_STORE_PASSWORD
-            keyAlias RELEASE_KEY_ALIAS
-            keyPassword RELEASE_KEY_PASSWORD
-        }
-
-        release {
-            storeFile file("../TMessagesProj/config/release.keystore")
-            storePassword RELEASE_STORE_PASSWORD
-            keyAlias RELEASE_KEY_ALIAS
-            keyPassword RELEASE_KEY_PASSWORD
-        }
-    }
-
     packaging {
         jniLibs {
             useLegacyPackaging = true
@@ -71,7 +57,7 @@ android {
             debuggable true
             jniDebuggable true
             signingConfig signingConfigs.debug
-            applicationIdSuffix ".beta"
+            applicationIdSuffix ".telerung.debug"
             minifyEnabled false
             shrinkResources false
             multiDexEnabled true
@@ -82,7 +68,6 @@ android {
         standalone {
             debuggable false
             jniDebuggable false
-            signingConfig signingConfigs.release
             applicationIdSuffix ".web"
             minifyEnabled true
             shrinkResources true
@@ -92,9 +77,9 @@ android {
         }
 
         release {
+            applicationIdSuffix ".telerung"
             debuggable false
             jniDebuggable false
-            signingConfig signingConfigs.release
             minifyEnabled true
             shrinkResources true
             multiDexEnabled true
@@ -120,13 +105,13 @@ android {
     productFlavors {
         bundleAfat {
             ndk {
-                abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
+                abiFilters "arm64-v8a"
             }
             buildConfigField "boolean", "BUNDLE", "true"
         }
         afat {
             ndk {
-                abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
+                abiFilters "arm64-v8a"
             }
             sourceSets.debug {
                 manifest.srcFile '../TMessagesProj/config/debug/AndroidManifest_SDK23.xml'
@@ -144,10 +129,10 @@ android {
     defaultConfig.versionCode = Integer.parseInt(APP_VERSION_CODE)
 
     defaultConfig {
-        minSdk 23
+        minSdk 24
         targetSdk 36
         versionName APP_VERSION_NAME
-        ndkVersion "27.2.12479018"
+        ndkVersion "27.3.13750724"
 
         multiDexEnabled true
 
@@ -156,7 +141,7 @@ android {
         externalNativeBuild {
             cmake {
                 version '3.22.1'
-                arguments '-DANDROID_STL=c++_static', '-DANDROID_PLATFORM=android-23' // , '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON'
+                arguments '-DANDROID_STL=c++_static', '-DANDROID_PLATFORM=android-24' // , '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON'
                 targets 'tmessages.49', 'twidget'
             }
         }
@@ -177,4 +162,12 @@ telegramApp {
     apkName = "app.apk"
 }
 
-apply plugin: 'com.google.gms.google-services'
+// The beta has no Firebase project. Never use upstream's credentials.
+tasks.matching { it.name == 'preAfatReleaseBuild' || it.name == 'preBundleAfatReleaseBuild' }.configureEach {
+    doFirst {
+        def config = project(':TMessagesProj').android.buildTypes.release.buildConfigFields
+        if (!config.containsKey('TELEGRAM_ID')) {
+            throw new GradleException('Register the beta at my.telegram.org and configure telegram.properties (openrung/README.md).')
+        }
+    }
+}

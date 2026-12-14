@@ -46,6 +46,7 @@ configurations.all {
 }
 
 dependencies {
+    compileOnly files("../openrung/openrung.aar")
     testImplementation 'junit:junit:4.13.2'
     implementation 'androidx.core:core:1.16.0'
     // Used directly (MutableIntList etc.). Since AGP 9 the compile classpath is no longer aligned
@@ -126,10 +127,19 @@ dependencies {
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
 }
 
+def telegram = new Properties()
+def telegramFile = new File(System.getProperty("user.home"), ".config/openrung/telegram-beta/telegram.properties")
+if (telegramFile.exists()) {
+    telegramFile.withInputStream { telegram.load(it) }
+}
+def apiId = telegram.getProperty('api_id', '')
+def apiHash = telegram.getProperty('api_hash', '')
+def validTelegram = apiId ==~ /[1-9][0-9]{0,9}/ && apiId.isInteger() && apiHash ==~ /[a-fA-F0-9]{32}/
+
 android {
     compileSdk 36
     buildToolsVersion '36.0.0'
-    ndkVersion "27.2.12479018"
+    ndkVersion "27.3.13750724"
 
 
     externalNativeBuild {
@@ -156,7 +166,10 @@ android {
     }
 
     defaultConfig {
-        minSdk 23
+        minSdk 24
+        buildConfigField "int", "TELEGRAM_ID", "0"
+        buildConfigField "String", "TELEGRAM_HASH", '""'
+        ndk { abiFilters "arm64-v8a" }
 
         vectorDrawables.generatedDensities = ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi']
 
@@ -165,7 +178,7 @@ android {
         externalNativeBuild {
             cmake {
                 version '3.22.1'
-                arguments '-DANDROID_STL=c++_static', '-DANDROID_PLATFORM=android-23' //, '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON'
+                arguments '-DANDROID_STL=c++_static', '-DANDROID_PLATFORM=android-24' //, '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON'
                 targets 'tmessages.49', 'twidget'
             }
         }
@@ -238,6 +251,10 @@ android {
         }
 
         release {
+            if (validTelegram) {
+                buildConfigField "int", "TELEGRAM_ID", apiId
+                buildConfigField "String", "TELEGRAM_HASH", '"' + apiHash + '"'
+            }
             jniDebuggable false
             shrinkResources false
             multiDexEnabled true
@@ -265,7 +282,7 @@ def getProps(String propName) {
         return "";
     }
 }
-apply plugin: 'com.google.gms.google-services'
+
 
 task checkVisibility {
     doFirst {

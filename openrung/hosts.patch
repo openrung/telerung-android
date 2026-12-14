@@ -1,0 +1,9 @@
+--- hosts.go
++++ hosts.go
+@@ -49 +49 @@
+-// match reports whether host is declared. An IP address never is: patterns
++// match reports whether host is declared. In standard builds, patterns
+@@ -53,0 +54,3 @@
++	}
++	if _, enabled := h.exact["telegram-dc.invalid"]; enabled {
++		return telegramAddress(host)

@@ -1839,6 +1839,9 @@ public class PushListenerController {
 
         @Override
         public boolean hasServices() {
+            if (!BuildVars.DEBUG_VERSION) {
+                return false; // This build has no Firebase project.
+            }
             if (hasServices == null) {
                 try {
                     int resultCode = GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(ApplicationLoader.applicationContext);
