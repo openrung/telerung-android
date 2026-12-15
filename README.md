@@ -1,48 +1,71 @@
-**TeleRung** — an unofficial Telegram client that shows the [OpenRung SDK](https://github.com/openrung/openrung-sdk). [What was changed, and how to build it](openrung/README.md).
+<div align="center">
 
-## Telegram messenger for Android
+<img src=".github/telerung.svg" width="128" alt="TeleRung app icon">
 
-[Telegram](https://telegram.org) is a messaging app with a focus on speed and security. It’s superfast, simple and free.
-This repo contains the official source code for [Telegram App for Android](https://play.google.com/store/apps/details?id=org.telegram.messenger).
+# TeleRung for Android
 
-## Creating your Telegram Application
+**An unofficial Telegram client, minimally modified to add the [OpenRung SDK](https://github.com/openrung/openrung-sdk).**
 
-We welcome all developers to use our API and source code to create applications on our platform.
-There are several things we require from **all developers** for the moment.
+[![Download APK](https://img.shields.io/badge/Download-APK-10433B?logo=android&logoColor=white)](https://github.com/openrung/telerung-android/releases/latest)
+[![OpenRung SDK 0.3.3](https://img.shields.io/badge/OpenRung%20SDK-0.3.3-1D8A4F)](https://github.com/openrung/openrung-sdk)
+[![License: GPL-2.0-or-later](https://img.shields.io/badge/license-GPL--2.0--or--later-blue)](LICENSE)
 
-1. [**Obtain your own api_id**](https://core.telegram.org/api/obtaining_api_id) for your application.
-2. Please **do not** use the name Telegram for your app — or make sure your users understand that it is unofficial.
-3. Kindly **do not** use our standard logo (white paper plane in a blue circle) as your app's logo.
-3. Please study our [**security guidelines**](https://core.telegram.org/mtproto/security_guidelines) and take good care of your users' data and privacy.
-4. Please remember to publish **your** code too in order to comply with the licences.
+[TeleRung for iOS](https://github.com/openrung/telerung-ios) · [WikiRung for Android](https://github.com/openrung/wikirung-android) · [WikiRung for iOS](https://github.com/openrung/wikirung-ios)
 
-### API, Protocol documentation
+</div>
 
-Telegram API manuals: https://core.telegram.org/api
+---
 
-MTproto protocol manuals: https://core.telegram.org/mtproto
+TeleRung is [Telegram for Android](https://github.com/DrKLO/Telegram) with one
+addition: the OpenRung SDK. It shows what the SDK does in a real app: Telegram
+connects directly while it can, and when the direct connection to Telegram's
+data centers fails, the SDK carries those connections through an OpenRung relay.
+No VPN, no extra permission, nothing else on the device changes.
 
-### Compilation Guide
+```mermaid
+flowchart LR
+    app["TeleRung"] -- "direct" --> dc["Telegram"]
+    app -. "if direct fails" .-> relay["OpenRung relay"] -.-> dc
+```
 
-**Note**: In order to support [reproducible builds](https://core.telegram.org/reproducible-builds), this repo contains dummy release.keystore,  google-services.json and filled variables inside BuildVars.java. Before publishing your own APKs please make sure to replace all these files with your own.
+## The integration
 
-You will require Android Studio 2025.1.4, Android NDK 27.2.12479018 and Android SDK 36.
+The SDK starts once and hands its loopback proxy to Telegram's network layer:
 
-1. Clone the Telegram source code with its submodules:
-   ```bash
-   git clone --recursive --shallow-submodules https://github.com/DrKLO/Telegram.git Telegram
-   ```
-   In case you forgot the `--recursive` flag, change to the `Telegram` directory and run:
-   ```bash
-   git submodule init && git submodule update --init --recursive --depth=1
-   ```
-2. Copy your release.keystore into TMessagesProj/config
-3. Fill out RELEASE_KEY_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_STORE_PASSWORD in gradle.properties to access your  release.keystore
-4.  Go to https://console.firebase.google.com/, create two android apps with application IDs org.telegram.messenger and org.telegram.messenger.beta, turn on firebase messaging and download google-services.json, which should be copied to the same folder as TMessagesProj.
-5. Open the project in the Studio (note that it should be opened, NOT imported).
-6. Fill out values in TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java – there’s a link for each of the variables showing where and which data to obtain.
-7. You are ready to compile Telegram.
+```java
+OpenRungConfig config =
+        new OpenRungConfig(Collections.singletonList("telegram-dc.invalid"));
+if (OpenRung.start(context, config)) {
+    OpenRungProxy proxy = OpenRung.getProxy();  // Telegram's default proxy
+}
+```
 
-### Localization
+| File | Change |
+| --- | --- |
+| [`ConnectionsManager.java`](TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java) | Starts the SDK and gives its proxy to Telegram. A proxy the user sets in Telegram still wins; if the SDK cannot start, Telegram connects directly. |
+| [`openrung/telegram.go`](openrung/telegram.go), [`openrung/hosts.patch`](openrung/hosts.patch) | Telegram reaches its data centers by IP address, so the build adds one declaration, `telegram-dc.invalid`, that matches [Telegram's published ranges](https://core.telegram.org/resources/cidr.txt). |
 
-We moved all translations to https://translations.telegram.org/en/android/. Please use it.
+Everything else is what an unofficial client needs: its own name, icon, package
+(`org.telegram.messenger.telerung`) and API credentials, with no Firebase,
+update checks or in-app purchases.
+[Integration notes and build instructions](openrung/README.md).
+
+## Get it
+
+- **Download:** [`TeleRung-arm64.apk`](https://github.com/openrung/telerung-android/releases/latest)
+  for arm64 phones. Check it against the `.sha256` file next to it.
+  It installs alongside Telegram.
+- **Build:** see [the build instructions](openrung/README.md#build).
+
+> [!NOTE]
+> TeleRung is not made or endorsed by Telegram. Use a test account. A relay
+> sees which Telegram data center a connection goes to, and when, but not its
+> content. Read [what the SDK sends](https://github.com/openrung/openrung-sdk#what-the-sdk-sends)
+> before you use it. Calls, push notifications and links you open may use
+> other connections.
+
+## License
+
+GPL-2.0-or-later, like Telegram for Android. The files in [`openrung/`](openrung)
+are MPL-2.0. The OpenRung SDK is MPL-2.0 and carries its own
+[third-party notices](https://github.com/openrung/openrung-sdk/blob/main/THIRD_PARTY_NOTICES.md).
